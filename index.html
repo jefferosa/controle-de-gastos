@@ -238,12 +238,18 @@ $("filtros").addEventListener("click",e=>{
 });
 $("entrar").onclick = async ()=>{
   const {error} = await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("senha").value});
-  if(error) $("authErro").textContent = "Não consegui entrar: " + error.message;
+  if(error) $("authErro").textContent = "Não consegui entrar. Confira e-mail e senha — se ainda não tem conta, toque em Criar conta. (" + error.message + ")";
 };
 $("cadastrar").onclick = async ()=>{
-  const {data,error} = await sb.auth.signUp({email:$("email").value.trim(),password:$("senha").value});
-  if(error){ $("authErro").textContent = error.message; return; }
-  if(!data.session) $("authErro").textContent = "Conta criada! Confira seu e-mail para confirmar e depois entre.";
+  const email = $("email").value.trim(), senha = $("senha").value;
+  if(!email || senha.length < 6){ $("authErro").textContent = "Informe o e-mail e uma senha com pelo menos 6 caracteres."; return; }
+  $("authErro").textContent = "Criando conta...";
+  const {data,error} = await sb.auth.signUp({email,password:senha});
+  if(error){ $("authErro").textContent = "Não consegui criar a conta: " + error.message; return; }
+  if(data.session){ $("authErro").textContent = ""; return; }
+  // conta pode já existir: tenta entrar com a mesma senha
+  const login = await sb.auth.signInWithPassword({email,password:senha});
+  if(login.error) $("authErro").textContent = "Conta criada, mas não entrou automaticamente. Toque em Entrar com o mesmo e-mail e senha.";
 };
 $("sair").onclick = ()=>sb.auth.signOut();
 sb.auth.onAuthStateChange((_e,session)=>{
