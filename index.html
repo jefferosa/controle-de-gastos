@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controle de Gastos Mensais</title>
+<meta name="theme-color" content="#14532d">
+<style>
+:root{--verde:#14532d;--verde2:#166534;--bg:#f4f6f4;--card:#fff;--txt:#1a2b1f;--mut:#64746a;--line:#e2e8e3;--red:#b91c1c;--amber:#b45309}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+header{background:var(--verde);color:#fff;padding:18px 16px 14px}
+header h1{margin:0;font-size:20px}header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:760px;margin:0 auto;padding:14px 14px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.resumo{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.resumo .num{font-size:22px;font-weight:700}.resumo .lab{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.destaque{grid-column:1/-1;background:#fef3c7;border-color:#fde68a}
+.mesnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mesnav button,.btn{background:var(--verde2);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer}
+.btn.sec{background:#eef2ee;color:var(--txt)}.btn.perigo{background:#fee2e2;color:var(--red)}
+.mesnav .mes{font-weight:700;font-size:17px;text-transform:capitalize}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.filtros button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:13px}
+.filtros button.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+.item{display:flex;gap:10px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .info{flex:1;min-width:0}.item .desc{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .sub{font-size:12px;color:var(--mut)}
+.item .valor{font-weight:700;white-space:nowrap}
+.selo{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;vertical-align:middle}
+.selo.fixo{background:#dcfce7;color:var(--verde)}.selo.vencida{background:#fee2e2;color:var(--red)}.selo.pago{background:#e0f2fe;color:#075985}
+.item button.icone{background:none;border:0;font-size:17px;cursor:pointer;padding:4px}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin:4px 0 10px;background:#fff}
+label{font-size:13px;color:var(--mut);font-weight:600}
+.check{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt);margin:6px 0 12px}
+.check input{width:auto;margin:0;transform:scale(1.25)}
+#fab{position:fixed;right:18px;bottom:18px;background:var(--verde);color:#fff;border:0;border-radius:999px;padding:15px 20px;font-size:16px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer}
+dialog{border:0;border-radius:16px;padding:18px;width:min(92vw,440px)}dialog::backdrop{background:rgba(0,0,0,.45)}
+.acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+#auth{max-width:400px;margin:40px auto;padding:0 14px}
+.erro{color:var(--red);font-size:14px;min-height:18px}
+.vazio{text-align:center;color:var(--mut);padding:22px 8px}
+.topo{display:flex;justify-content:space-between;align-items:center}
+.link{background:none;border:0;color:#fff;text-decoration:underline;cursor:pointer;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="topo"><h1>💰 Controle de Gastos Mensais</h1><button class="link" id="sair" hidden>Sair</button></div>
+  <p id="subtitulo">Compartilhado entre vocês dois — celular e computador</p>
+</header>
+
+<section id="auth" hidden>
+  <div class="card">
+    <h2 style="margin-top:0">Entrar</h2>
+    <label>E-mail</label><input id="email" type="email" autocomplete="email" placeholder="seu@email.com">
+    <label>Senha</label><input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha">
+    <p class="erro" id="authErro"></p>
+    <button class="btn" id="entrar" style="width:100%">Entrar</button>
+    <button class="btn sec" id="cadastrar" style="width:100%;margin-top:8px">Criar conta</button>
+    <p style="font-size:13px;color:var(--mut)">Cada um cria a sua conta com o próprio e-mail. Os gastos são os mesmos para os dois.</p>
+  </div>
+</section>
+
+<main id="app" hidden>
+  <div class="card mesnav">
+    <button id="mesAnt" aria-label="Mês anterior">‹</button>
+    <div class="mes" id="mesNome"></div>
+    <button id="mesProx" aria-label="Próximo mês">›</button>
+  </div>
+  <div class="resumo">
+    <div class="card destaque"><div class="lab">Falta pagar</div><div class="num" id="rFalta">R$ 0,00</div></div>
+    <div class="card"><div class="lab">Total do mês</div><div class="num" id="rTotal">R$ 0,00</div></div>
+    <div class="card"><div class="lab">Já pago</div><div class="num" id="rPago">R$ 0,00</div></div>
+    <div class="card"><div class="lab">Vencidas</div><div class="num" id="rVencidas" style="color:var(--red)">R$ 0,00</div></div>
+    <div class="card"><div class="lab">Fixos do mês</div><div class="num" id="rFixos">R$ 0,00</div></div>
+  </div>
+  <div class="filtros" id="filtros">
+    <button data-f="todos" class="on">Todos</button>
+    <button data-f="pendentes">Pendentes</button>
+    <button data-f="pagos">Pagos</button>
+    <button data-f="vencidas">Vencidas</button>
+    <button data-f="fixos">↻ Fixos</button>
+  </div>
+  <div class="card" id="lista"></div>
+</main>
+
+<button id="fab" hidden>+ Novo gasto</button>
+
+<dialog id="dlg">
+  <h3 id="dlgTitulo" style="margin-top:0">Novo gasto</h3>
+  <label>Descrição</label><input id="fDesc" placeholder="Ex.: Internet">
+  <label>Valor (R$)</label><input id="fValor" type="number" step="0.01" min="0" inputmode="decimal" placeholder="99,90">
+  <label>Data de pagamento</label><input id="fData" type="date">
+  <label>Categoria</label>
+  <select id="fCat"><option value="">Sem categoria</option><option>Moradia</option><option>Alimentação</option><option>Transporte</option><option>Saúde</option><option>Educação</option><option>Lazer</option><option>Contas da casa</option><option>Outros</option></select>
+  <label class="check"><input type="checkbox" id="fFixo"> ↻ Valor fixo recorrente (repete todo mês)</label>
+  <label class="check"><input type="checkbox" id="fPago"> Já foi pago</label>
+  <p class="erro" id="dlgErro"></p>
+  <div class="acoes">
+    <button class="btn perigo" id="excluir" hidden>Excluir</button>
+    <button class="btn sec" id="cancelar">Cancelar</button>
+    <button class="btn" id="salvar">Salvar</button>
+  </div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// Preenchido na publicação
+const SUPABASE_URL = "https://twicjamgperjltakyosq.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_1VCpAuP5RMaIW-SKJIY79Q_HqMUpCQ7";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+const fmt = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+let gastos = [], filtro = "todos", editando = null;
+const hoje = new Date();
+let ano = hoje.getFullYear(), mes = hoje.getMonth(); // 0-11
+
+function situacao(g){
+  if(g.pago) return "pago";
+  const d = new Date(g.data_pagamento + "T12:00:00");
+  const h = new Date(); h.setHours(0,0,0,0);
+  return d < h ? "vencida" : "pendente";
+}
+async function carregar(){
+  const {data,error} = await sb.from("gastos").select("*").order("data_pagamento");
+  if(error){ alert("Erro ao carregar: " + error.message); return; }
+  gastos = data || [];
+  render();
+}
+function doMes(){
+  return gastos.filter(g=>{
+    const d = new Date(g.data_pagamento + "T12:00:00");
+    return d.getFullYear()===ano && d.getMonth()===mes;
+  });
+}
+function render(){
+  $("mesNome").textContent = new Date(ano,mes,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+  const lista = doMes();
+  const soma = arr => arr.reduce((s,g)=>s+Number(g.valor),0);
+  const total = soma(lista), pago = soma(lista.filter(g=>g.pago));
+  $("rTotal").textContent = fmt(total);
+  $("rPago").textContent = fmt(pago);
+  $("rFalta").textContent = fmt(total-pago);
+  $("rVencidas").textContent = fmt(soma(lista.filter(g=>situacao(g)==="vencida")));
+  $("rFixos").textContent = fmt(soma(lista.filter(g=>g.fixo)));
+  let vis = lista;
+  if(filtro==="pendentes") vis = lista.filter(g=>!g.pago);
+  if(filtro==="pagos") vis = lista.filter(g=>g.pago);
+  if(filtro==="vencidas") vis = lista.filter(g=>situacao(g)==="vencida");
+  if(filtro==="fixos") vis = lista.filter(g=>g.fixo);
+  $("lista").innerHTML = vis.length ? vis.map(g=>{
+    const s = situacao(g);
+    const d = new Date(g.data_pagamento+"T12:00:00").toLocaleDateString("pt-BR");
+    return `<div class="item">
+      <input type="checkbox" ${g.pago?"checked":""} onchange="alternarPago('${g.id}',this.checked)" title="Marcar como pago" style="width:auto;transform:scale(1.3)">
+      <div class="info"><div class="desc">${escapeHtml(g.descricao)} ${g.fixo?'<span class="selo fixo">↻ fixo</span>':""} ${s==="vencida"?'<span class="selo vencida">vencida</span>':""} ${s==="pago"?'<span class="selo pago">pago</span>':""}</div>
+      <div class="sub">Vence ${d}${g.categoria?" · "+escapeHtml(g.categoria):""}</div></div>
+      <div class="valor">${fmt(Number(g.valor))}</div>
+      <button class="icone" onclick="editar('${g.id}')" title="Editar">✏️</button>
+    </div>`;
+  }).join("") : `<div class="vazio">Nenhum gasto aqui neste mês.<br>Toque em <b>+ Novo gasto</b> para lançar.</div>`;
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function alternarPago(id, pago){
+  const {error} = await sb.from("gastos").update({pago}).eq("id",id);
+  if(error) alert(error.message); else carregar();
+}
+function abrirDlg(g){
+  editando = g || null;
+  $("dlgTitulo").textContent = g ? "Editar gasto" : "Novo gasto";
+  $("fDesc").value = g?.descricao || "";
+  $("fValor").value = g?.valor ?? "";
+  $("fData").value = g?.data_pagamento || new Date().toISOString().slice(0,10);
+  $("fCat").value = g?.categoria || "";
+  $("fFixo").checked = !!g?.fixo;
+  $("fPago").checked = !!g?.pago;
+  $("excluir").hidden = !g;
+  $("dlgErro").textContent = "";
+  $("dlg").showModal();
+}
+function editar(id){ abrirDlg(gastos.find(g=>g.id===id)); }
+$("fab").onclick = ()=>abrirDlg(null);
+$("cancelar").onclick = ()=>$("dlg").close();
+$("salvar").onclick = async ()=>{
+  const desc = $("fDesc").value.trim(), valor = parseFloat($("fValor").value), data = $("fData").value;
+  if(!desc || !(valor>0) || !data){ $("dlgErro").textContent = "Preencha descrição, valor e data."; return; }
+  const base = {descricao:desc, valor, data_pagamento:data, categoria:$("fCat").value||null, fixo:$("fFixo").checked, pago:$("fPago").checked};
+  let error;
+  if(editando){
+    ({error} = await sb.from("gastos").update(base).eq("id",editando.id));
+    // se é fixo e o valor mudou, oferece aplicar aos próximos meses
+    if(!error && editando.recorrencia_id && Number(editando.valor)!==valor &&
+       confirm("Aplicar o novo valor também nos próximos meses deste fixo?")){
+      const futuros = gastos.filter(g=>g.recorrencia_id===editando.recorrencia_id && g.data_pagamento>editando.data_pagamento);
+      for(const f of futuros) await sb.from("gastos").update({valor}).eq("id",f.id);
+    }
+  } else if(base.fixo){
+    // gera este mês + próximos 11 meses
+    const recId = crypto.randomUUID();
+    const [a,m,d] = data.split("-").map(Number);
+    const linhas = [];
+    for(let k=0;k<12;k++){
+      const dt = new Date(a, m-1+k, 1);
+      const ultimo = new Date(dt.getFullYear(), dt.getMonth()+1, 0).getDate();
+      const dia = Math.min(d, ultimo);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dia).padStart(2,"0")}`;
+      linhas.push({...base, data_pagamento:iso, pago: k===0 ? base.pago : false, recorrencia_id:recId});
+    }
+    ({error} = await sb.from("gastos").insert(linhas));
+  } else {
+    ({error} = await sb.from("gastos").insert(base));
+  }
+  if(error){ $("dlgErro").textContent = error.message; return; }
+  $("dlg").close(); carregar();
+};
+$("excluir").onclick = async ()=>{
+  if(!editando) return;
+  let apagarFuturos = false;
+  if(editando.recorrencia_id){
+    apagarFuturos = confirm("Este é um valor fixo. OK = excluir este e os próximos meses. Cancelar = excluir só este mês.");
+  } else if(!confirm("Excluir este gasto?")) return;
+  let q = sb.from("gastos").delete();
+  q = apagarFuturos
+    ? q.eq("recorrencia_id",editando.recorrencia_id).gte("data_pagamento",editando.data_pagamento)
+    : q.eq("id",editando.id);
+  const {error} = await q;
+  if(error){ $("dlgErro").textContent = error.message; return; }
+  $("dlg").close(); carregar();
+};
+$("mesAnt").onclick = ()=>{ mes--; if(mes<0){mes=11;ano--;} render(); };
+$("mesProx").onclick = ()=>{ mes++; if(mes>11){mes=0;ano++;} render(); };
+$("filtros").addEventListener("click",e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  filtro = b.dataset.f;
+  document.querySelectorAll("#filtros button").forEach(x=>x.classList.toggle("on",x===b));
+  render();
+});
+$("entrar").onclick = async ()=>{
+  const {error} = await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("senha").value});
+  if(error) $("authErro").textContent = "Não consegui entrar: " + error.message;
+};
+$("cadastrar").onclick = async ()=>{
+  const {data,error} = await sb.auth.signUp({email:$("email").value.trim(),password:$("senha").value});
+  if(error){ $("authErro").textContent = error.message; return; }
+  if(!data.session) $("authErro").textContent = "Conta criada! Confira seu e-mail para confirmar e depois entre.";
+};
+$("sair").onclick = ()=>sb.auth.signOut();
+sb.auth.onAuthStateChange((_e,session)=>{
+  const logado = !!session;
+  $("auth").hidden = logado; $("app").hidden = !logado;
+  $("fab").hidden = !logado; $("sair").hidden = !logado;
+  if(logado) carregar();
+});
+</script>
+</body>
+</html>
